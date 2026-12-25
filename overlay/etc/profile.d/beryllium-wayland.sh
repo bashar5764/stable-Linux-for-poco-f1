@@ -1,4 +1,5 @@
-# Wayland, Phosh desktop session, & touch defaults for Xiaomi Poco F1 (Adreno 630 / Freedreno)
+# Wayland, Phosh camera notch (pmaports#3458), & touch defaults for Xiaomi Poco F1 (Adreno 630 / Freedreno)
+export GMOBILE_DT_COMPATIBLES="${GMOBILE_DT_COMPATIBLES:-xiaomi,beryllium}"
 export XDG_CURRENT_DESKTOP="${XDG_CURRENT_DESKTOP:-Phosh:GNOME}"
 export XDG_SESSION_DESKTOP="${XDG_SESSION_DESKTOP:-phosh}"
 export XDG_SESSION_TYPE="${XDG_SESSION_TYPE:-wayland}"

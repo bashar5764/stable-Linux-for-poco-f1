@@ -1,0 +1,76 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# beryllium-usb-mode: Safely inspect or switch Poco F1 USB-C DWC3 role between
+# 'gadget' (USB-SSH RNDIS 172.16.42.1, default) and 'host' (OTG via powered USB hub).
+# Note: Mainline SDM845 lacks automatic VBUS boost on beryllium, so USB host mode
+# requires an externally powered USB-C hub after unbinding the gadget UDC.
+
+ROLE_SYSFS="/sys/class/usb_role/1da0000.usb-role-switch/role"
+if [[ ! -e "${ROLE_SYSFS}" ]]; then
+  ROLE_SYSFS="$(find /sys/class/usb_role -maxdepth 2 -name role 2>/dev/null | head -n 1 || true)"
+fi
+
+usage() {
+  cat <<'EOF'
+Usage: beryllium-usb-mode <status|gadget|host>
+
+  status    Show current USB-C DWC3 role, UDC state, and usb0 gadget status
+  gadget    Bind USB-SSH RNDIS gadget (172.16.42.1) and set role=device (requires root)
+  host      Stop USB gadget cleanly and switch role=host for powered USB-C OTG hubs (requires root)
+EOF
+}
+
+cmd_status() {
+  echo "USB-C Role Switch sysfs: ${ROLE_SYSFS:-not found}"
+  if [[ -n "${ROLE_SYSFS}" && -r "${ROLE_SYSFS}" ]]; then
+    echo "Current USB role:        $(cat "${ROLE_SYSFS}" 2>/dev/null || echo unknown)"
+  fi
+  echo "UDC devices:             $(find /sys/class/udc -mindepth 1 -maxdepth 1 -printf '%f ' 2>/dev/null || echo none)"
+  if ip link show usb0 >/dev/null 2>&1; then
+    echo "USB gadget interface:    usb0 UP ($(ip -4 -o addr show usb0 | awk '{print $4}' | tr '\n' ' '))"
+  else
+    echo "USB gadget interface:    not active"
+  fi
+}
+
+require_root() {
+  if [[ "$(id -u)" -ne 0 ]]; then
+    echo "ERROR: Switching USB mode requires root (try: sudo beryllium-usb-mode $1)" >&2
+    exit 1
+  fi
+}
+
+case "${1:-status}" in
+  status)
+    cmd_status
+    ;;
+  host)
+    require_root host
+    echo "Stopping beryllium-usb-gadget.service to release UDC..."
+    systemctl stop beryllium-usb-gadget.service 2>/dev/null || /usr/lib/beryllium/usb-gadget.sh stop 2>/dev/null || true
+    if [[ -n "${ROLE_SYSFS}" && -w "${ROLE_SYSFS}" ]]; then
+      echo host > "${ROLE_SYSFS}"
+      echo "[OK] USB-C role switched to 'host'. Connect an externally powered USB-C hub to use OTG peripherals."
+    else
+      echo "[WARN] USB role switch sysfs not writable (${ROLE_SYSFS:-missing}); gadget stopped." >&2
+    fi
+    ;;
+  gadget)
+    require_root gadget
+    if [[ -n "${ROLE_SYSFS}" && -w "${ROLE_SYSFS}" ]]; then
+      echo device > "${ROLE_SYSFS}" || true
+    fi
+    echo "Starting beryllium-usb-gadget.service (USB-SSH 172.16.42.1)..."
+    systemctl start beryllium-usb-gadget.service 2>/dev/null || /usr/lib/beryllium/usb-gadget.sh start
+    cmd_status
+    ;;
+  -h|--help)
+    usage
+    ;;
+  *)
+    echo "Unknown mode: $1" >&2
+    usage
+    exit 1
+    ;;
+esac

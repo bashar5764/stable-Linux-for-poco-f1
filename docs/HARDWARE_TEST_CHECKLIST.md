@@ -26,4 +26,4 @@ If any test fails, run:
 ```bash
 beryllium-doctor --report
 ```
-and attach `/tmp/beryllium-doctor-report-*.txt` when opening an issue on [bashar5764/Test](https://github.com/bashar5764/Test/issues).
+and attach `/tmp/beryllium-doctor-report-*.txt` when opening an issue on [bashar5764/stable-Linux-for-poco-f1](https://github.com/bashar5764/stable-Linux-for-poco-f1/issues).

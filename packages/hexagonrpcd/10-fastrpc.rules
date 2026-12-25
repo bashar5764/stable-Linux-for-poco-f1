@@ -1,0 +1,2 @@
+# Grant Qualcomm FastRPC device nodes to the fastrpc daemon user/group
+SUBSYSTEM=="misc", KERNEL=="fastrpc-*", OWNER="fastrpc", GROUP="fastrpc", MODE="0660"

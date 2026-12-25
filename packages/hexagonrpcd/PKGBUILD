@@ -1,0 +1,30 @@
+# Maintainer: Arch Linux ARM Beryllium Port
+pkgname=hexagonrpcd
+pkgver=0.5.0
+pkgrel=1
+pkgdesc="Qualcomm Hexagon FastRPC reverse-tunnel daemon for SDM845 SLPI/SDSP sensors"
+arch=('aarch64')
+url="https://github.com/linux-msm/hexagonrpc"
+license=('GPL-3.0-or-later')
+depends=('glibc')
+makedepends=('git' 'meson' 'ninja')
+source=(
+  "git+https://github.com/linux-msm/hexagonrpc.git#tag=v${pkgver}"
+  "10-fastrpc.rules"
+  "hexagonrpcd.sysusers"
+)
+sha256sums=('SKIP' 'SKIP' 'SKIP')
+
+build() {
+  cd "${srcdir}/hexagonrpc"
+  meson setup build --prefix=/usr --buildtype=release -Dlibexecdir=lib/hexagonrpc
+  ninja -C build
+}
+
+package() {
+  cd "${srcdir}/hexagonrpc"
+  DESTDIR="${pkgdir}" ninja -C build install
+  install -Dm644 "${srcdir}/10-fastrpc.rules" "${pkgdir}/usr/lib/udev/rules.d/10-fastrpc.rules"
+  install -Dm644 "${srcdir}/hexagonrpcd.sysusers" "${pkgdir}/usr/lib/sysusers.d/hexagonrpcd.conf"
+  install -dm755 "${pkgdir}/var/log/fastrpc"
+}

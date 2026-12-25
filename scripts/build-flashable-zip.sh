@@ -279,8 +279,17 @@ if [ "${INCLUDE_ROOTFS}" = "1" ]; then
 fi
 
 # 5. Automatically back up current recovery partition before overwriting (for 1-flash rollback)
-BACKUP_DIR="$(dirname "${BACKUP_PATH}")"
+# Fall back cleanly to /external_sd or /cache if /sdcard is FBE-encrypted in TWRP/OrangeFox.
 BACKUP_CREATED=0
+if [ -z "${BERYLLIUM_BACKUP_PATH:-}" ]; then
+  for cand_dir in /sdcard /external_sd /cache; do
+    if [ -d "${cand_dir}" ] && [ -w "${cand_dir}" ]; then
+      BACKUP_PATH="${cand_dir}/beryllium-recovery-backup.img"
+      break
+    fi
+  done
+fi
+BACKUP_DIR="$(dirname "${BACKUP_PATH}")"
 if [ -d "${BACKUP_DIR}" ] && [ -w "${BACKUP_DIR}" ]; then
   if [ ! -f "${BACKUP_PATH}" ]; then
     ui_print "Backing up existing recovery partition to ${BACKUP_PATH}..."
@@ -297,7 +306,7 @@ if [ -d "${BACKUP_DIR}" ] && [ -w "${BACKUP_DIR}" ]; then
     ui_print "[OK] Existing recovery backup already saved at ${BACKUP_PATH}."
   fi
 else
-  ui_print "[WARN] ${BACKUP_DIR} not writable; skipping automatic recovery backup."
+  ui_print "[WARN] No writable backup dir (/sdcard, /external_sd, /cache); skipping automatic recovery backup."
 fi
 set_progress 0.82
 
@@ -382,7 +391,15 @@ if command -v "${GETPROP_BIN}" >/dev/null 2>&1; then
 fi
 [ "${dev}" = "beryllium" ] || abort "Device mismatch (${dev:-unknown}); expected beryllium."
 
-[ -f "${BACKUP_PATH}" ] || abort "Backup file not found at ${BACKUP_PATH}."
+if [ ! -f "${BACKUP_PATH}" ] && [ -z "${BERYLLIUM_BACKUP_PATH:-}" ]; then
+  for cand_dir in /sdcard /external_sd /cache; do
+    if [ -f "${cand_dir}/beryllium-recovery-backup.img" ]; then
+      BACKUP_PATH="${cand_dir}/beryllium-recovery-backup.img"
+      break
+    fi
+  done
+fi
+[ -f "${BACKUP_PATH}" ] || abort "Backup file not found at ${BACKUP_PATH} (also checked /sdcard, /external_sd, /cache)."
 
 if [ ! -e "${RECOVERY_DEV}" ]; then
   for cand in /dev/block/by-name/recovery /dev/block/platform/soc/1d84000.ufshc/by-name/recovery; do

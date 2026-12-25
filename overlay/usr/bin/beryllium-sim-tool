@@ -1,0 +1,140 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# beryllium-sim-tool: Guided/automated SIM slot switching, QMI AID provisioning,
+# and ModemManager APN troubleshooting for Xiaomi Poco F1 (beryllium / SDM845).
+# Needed because Poco F1's hybrid tray uses SIM slot 1 + microSD (or SIM2), and
+# mainline ModemManager requires explicit qmicli UIM slot/AID provisioning.
+
+usage() {
+  cat <<'EOF'
+Usage: sudo beryllium-sim-tool <command> [args]
+
+Commands:
+  status                    Show UIM SIM card status, active slots, AID, and redacted ModemManager status
+  switch <1|2>              Switch active physical SIM slot via qmicli and auto-provision primary GW AID
+  provision                 Re-run UIM primary-gw-provisioning on the current active SIM AID
+  apn-fix [APN_NAME]        Troubleshoot 'CallFailed / generic-no-service' mobile data errors (toggles WWAN & configures APN)
+  -h, --help                Show this help message
+EOF
+}
+
+require_root() {
+  if [[ "$(id -u)" -ne 0 ]]; then
+    echo "ERROR: This command must be run as root (try: sudo beryllium-sim-tool $*)" >&2
+    exit 1
+  fi
+}
+
+require_qmicli() {
+  if ! command -v qmicli >/dev/null 2>&1; then
+    echo "ERROR: qmicli (libqmi) is not installed." >&2
+    exit 1
+  fi
+}
+
+extract_first_aid() {
+  local status_out="$1"
+  printf '%s\n' "${status_out}" | awk -F"'" '/Application ID:/ {print $2; exit}' | tr -d ' \r\n'
+}
+
+cmd_status() {
+  require_qmicli
+  echo "=== QMI UIM Card Status (qrtr://0) ==="
+  local uim_out
+  uim_out="$(qmicli -d qrtr://0 --uim-get-card-status 2>&1 || true)"
+  echo "${uim_out}"
+  local aid
+  aid="$(extract_first_aid "${uim_out}")"
+  if [[ -n "${aid}" ]]; then
+    echo ""
+    echo "Detected primary SIM Application ID (AID): ${aid}"
+  fi
+  echo ""
+  echo "=== ModemManager Status (IMEI / phone numbers redacted) ==="
+  if command -v mmcli >/dev/null 2>&1; then
+    mmcli -L 2>&1 || true
+    mmcli -m 0 2>&1 | grep -viE 'imei|equipment id|own:|numbers' || true
+  else
+    echo "mmcli not installed."
+  fi
+}
+
+cmd_provision() {
+  require_root "provision"
+  require_qmicli
+  echo "Reading SIM Application ID (AID) via qmicli..."
+  local uim_out aid
+  uim_out="$(qmicli -d qrtr://0 --uim-get-card-status 2>&1)" || {
+    echo "ERROR: Could not query qrtr://0. Ensure qrtr-ns, rmtfs, and pd-mapper are running." >&2
+    echo "${uim_out}" >&2
+    exit 1
+  }
+  aid="$(extract_first_aid "${uim_out}")"
+  if [[ -z "${aid}" ]]; then
+    echo "ERROR: No SIM Application ID (AID) found. Ensure a SIM card is inserted (and remove its SIM PIN on Android first)." >&2
+    echo "${uim_out}" >&2
+    exit 1
+  fi
+  echo "Provisioning primary-gw-provisioning session for AID=${aid}..."
+  if qmicli -d qrtr://0 --uim-change-provisioning-session="slot=1,activate=yes,session-type=primary-gw-provisioning,aid=${aid}"; then
+    echo "[OK] SIM provisioning succeeded. Restarting ModemManager..."
+    systemctl restart ModemManager.service 2>/dev/null || true
+  else
+    echo "[WARN] Provisioning returned an error. As noted on the Nura wiki, reboot the phone once and run 'sudo beryllium-sim-tool provision' again." >&2
+    exit 1
+  fi
+}
+
+cmd_switch() {
+  require_root "switch"
+  require_qmicli
+  local slot="${1:-}"
+  if [[ "${slot}" != "1" && "${slot}" != "2" ]]; then
+    echo "ERROR: Slot must be 1 or 2." >&2
+    usage
+    exit 1
+  fi
+  echo "Switching active SIM slot to slot ${slot}..."
+  qmicli -d qrtr://0 --uim-switch-slot="${slot}"
+  sleep 2
+  cmd_provision
+}
+
+cmd_apn_fix() {
+  require_root "apn-fix"
+  local apn="${1:-}"
+  echo "=== Poco F1 Mobile Data / APN Recovery ('CallFailed / generic-no-service') ==="
+  echo "1. Checking ModemManager registration and bearer state..."
+  if command -v mmcli >/dev/null 2>&1; then
+    mmcli -m 0 2>&1 | grep -viE 'imei|equipment id|own:|numbers' || true
+  fi
+  echo "2. Cycling WWAN radio per Nura wiki workaround (WWAN off -> Wi-Fi up -> WWAN on)..."
+  if command -v nmcli >/dev/null 2>&1; then
+    nmcli radio wwan off || true
+    sleep 3
+    if [[ -n "${apn}" ]]; then
+      echo "3. Creating/updating NetworkManager GSM connection 'beryllium-cellular' with APN='${apn}'..."
+      if nmcli connection show beryllium-cellular >/dev/null 2>&1; then
+        nmcli connection modify beryllium-cellular gsm.apn "${apn}" connection.autoconnect yes
+      else
+        nmcli connection add type gsm ifname '*' con-name beryllium-cellular apn "${apn}" connection.autoconnect yes
+      fi
+    fi
+    nmcli radio wwan on || true
+    sleep 3
+    if [[ -n "${apn}" ]]; then
+      nmcli connection up beryllium-cellular || echo "[WARN] Could not bring up beryllium-cellular immediately; check SIM PIN/registration with 'beryllium-sim-tool status'." >&2
+    fi
+  fi
+  echo "Done. If mobile data still shows 'CallFailed / generic-no-service', verify SIM PIN is disabled and check 'journalctl -u ModemManager -n 40'."
+}
+
+case "${1:-}" in
+  status) cmd_status ;;
+  switch) cmd_switch "${2:-}" ;;
+  provision) cmd_provision ;;
+  apn-fix) cmd_apn_fix "${2:-}" ;;
+  -h|--help|"") usage; exit 0 ;;
+  *) echo "Unknown command: $1" >&2; usage; exit 1 ;;
+esac

@@ -1,7 +1,7 @@
 [Unit]
 Description=Xiaomi Poco F1 USB ConfigFS RNDIS/ECM Gadget Networking (SSH Recovery)
 After=local-fs.target systemd-udevd.service
-Before=sshd.service
+Before=sshd.service display-manager.service
 
 [Service]
 Type=oneshot

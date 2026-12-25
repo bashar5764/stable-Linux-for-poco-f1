@@ -10,7 +10,7 @@ A polished, reproducible **Arch Linux ARM (`aarch64`) + Phosh** mainline Linux c
 
 ## Ready-to-Flash Downloads (No Building Required!)
 
-Download prebuilt, SHA-256 verified ROM images and TWRP/OrangeFox recovery zips directly from **[GitHub Releases](https://github.com/bashar5764/Test/releases/latest)**:
+Download prebuilt, SHA-256 verified ROM images and TWRP/OrangeFox recovery zips directly from **[GitHub Releases](https://github.com/bashar5764/stable-Linux-for-poco-f1/releases/latest)**:
 
 | File | Purpose |
 |---|---|
@@ -88,10 +88,14 @@ Read the full step-by-step **[Beginner Installation Guide](docs/BEGINNER_INSTALL
 ---
 
 ## Key Features
-- **Mainline SDM845 Kernel (`sdm845-6.18.2-r0`):** Freedreno Adreno 630 3D GPU (OpenGL ES & Vulkan), WCN3990 Bluetooth BD address fix, USB DWC3 OTG, and ath10k world regdomain.
-- **Dual-Panel Auto-Detection:** Supports both **Tianma (`nt36672a`)** and **EBBG (`ft8719`)** panels automatically in TWRP zips and ADB detection.
-- **Daily-Driver Phosh Suite:** Phosh + Phoc + Stevia OSK + Greetd + Calls, Chatty (SMS), Firefox, Contacts, Clocks, Calculator, Files (Nautilus), Image Viewer (Loupe), Text Editor, Settings, Console, `htop`, and `tmux`.
-- **Hardened Boot & Stability:** Masks `systemd-networkd-wait-online` & `NetworkManager-wait-online` (eliminating 120s offline boot stalls), enables `systemd-resolved`, generates a clean CA trust store, configures ZRAM swap, exports `XDG_CURRENT_DESKTOP=Phosh:GNOME` for Settings/desktop portals, and guards `droid-juicer` first-boot firmware extraction against reboot loops.
+- **Mainline SDM845 Kernel (Pinned `sdm845-6.18.2-r0`):** Avoids `7.1.0-rc1-sdm845` boot-hang/modem regressions; includes Freedreno Adreno 630 3D GPU, `pstore`/ramoops early-boot crash logs, `EROFS`/`F2FS` for AOSP/LineageOS `droid-juicer`, `QCOM_FASTRPC`, WCN3990 BT BD address fix, USB DWC3 OTG, and `ath10k` world regdomain.
+- **Dual-Panel Auto-Detection & FBE-Safe Recovery Zips:** Supports **Tianma (`nt36672a`)** and **EBBG (`ft8719`)** automatically, with `/sdcard` → `/external_sd` → `/cache` fallback for recovery backup on FBE-encrypted custom Android ROMs.
+- **Daily-Driver Phosh Suite & Stabilization Fixes:**
+  - **Phosh Camera Notch (`pmaports#3458`):** System-wide `GMOBILE_DT_COMPATIBLES=xiaomi,beryllium`.
+  - **PipeWire Audio & Voice Calls (`pmaports#3353`):** Fixed `VoiceCall.conf` (`Headphones`/`Headset` PCMs for bottom mic), stereo TAS2559 Speaker tuning, non-hardcoded WirePlumber profile for `callaudiod`, and 48 kHz QDSP6 clock lock.
+  - **Wi-Fi & Cellular Reliability (`pmaports#3486`):** `iw` + `wireless-regdb` non-CN regdomain, NM powersave disabled, 2.4 GHz band-pinning (`--wifi-24g`), connectivity recovery watchdog, and `beryllium-sim-tool` (`qmicli` SIM slot switching + AID provisioning + APN fix).
+  - **SLPI Sensors Stack:** Packaged `hexagonrpcd` (`v0.5.0`) + `libssc` + `iio-sensor-proxy` with HexagonFS wiring for accelerometer, magnetometer, ambient light, and call proximity.
+  - **Power & Browser Polish:** `power-profiles-daemon`, `schedutil` idle tuning, `pmi8998` false-charging diagnostics (`pmaports#3023`), and Firefox Freedreno/Wayland defaults (`90-beryllium-mobile.js`).
 - **Zero Proprietary Blobs in Git:** Firmware is automatically extracted on first boot via `droid-juicer` (or staged offline with `./scripts/extract-firmware.sh`).
 
 ---
@@ -122,8 +126,11 @@ make vm-screenshots
 
 ## Documentation
 - **[Beginner Foolproof Installation Guide](docs/BEGINNER_INSTALL_GUIDE.md)** — Start here!
-- **[On-Device Hardware Verification Checklist](docs/HARDWARE_TEST_CHECKLIST.md)** — Test every feature on your physical Poco F1
+- **[On-Device Testing & Iterative Debugging Guide](docs/ON_DEVICE_DEBUG_GUIDE.md)** — Copy-pasteable commands for physical Poco F1 testing
+- **[Safe Dual-Boot & Dual-SIM Storage Evaluation](docs/DUAL_SIM_OPTIONS.md)** — MicroSD vs USB-C vs FBE loop vs UFS comparison
 - **[Hardware Support Matrix & Known Caveats](docs/HARDWARE_STATUS.md)** — Honest working vs. known limitations
+- **[Camera (CAMSS/IMX363), USB-C OTG & TrustZone Audit](docs/CAMERA_OTG_MAINLINE_AUDIT.md)** — Fixable patches vs hardware/TEE limits
+- **[On-Device Hardware Verification Checklist](docs/HARDWARE_TEST_CHECKLIST.md)** — Test every feature on your physical Poco F1
 - **[Advanced Dual-Boot Guide (MicroSD & Internal UFS)](docs/DUAL_BOOT_INSTALL.md)**
 - **[Firmware Extraction & `droid-juicer` Guide](docs/FIRMWARE.md)**
 - **[XDA Developers Release Thread Template](docs/XDA_THREAD_TEMPLATE.md)**

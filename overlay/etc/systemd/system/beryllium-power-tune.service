@@ -1,0 +1,11 @@
+[Unit]
+Description=Xiaomi Poco F1 SDM845 Idle Power & CPU Governor Tuning
+After=multi-user.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/lib/beryllium/power-tune.sh
+
+[Install]
+WantedBy=multi-user.target

@@ -175,9 +175,10 @@ vm_ssh '
   echo "Groups: $(id -Gn)"
   id -Gn | tr " " "\n" | grep -qx network
   id -Gn | tr " " "\n" | grep -qx rfkill
-  for svc in NetworkManager systemd-resolved ModemManager greetd sshd; do
+  for svc in NetworkManager systemd-resolved ModemManager power-profiles-daemon beryllium-wifi-regdom beryllium-power-tune greetd sshd; do
     test "$(systemctl is-active "${svc}.service")" = "active"
   done
+  test "$(systemctl is-active beryllium-connectivity-watchdog.timer)" = "active"
   for usvc in pipewire pipewire-pulse wireplumber; do
     test "$(systemctl --user is-active "${usvc}.service")" = "active"
   done
@@ -190,7 +191,14 @@ vm_ssh '
     echo "FAIL: XDG_CURRENT_DESKTOP missing from live Phosh process environment!" >&2
     exit 1
   fi
-  NON_QCOM_FAILED="$(systemctl --failed --no-legend --no-pager | grep -Ev "pd-mapper|rmtfs" || true)"
+  if ! tr "\0" "\n" < "/proc/${PHOSH_PID}/environ" | grep -q "^GMOBILE_DT_COMPATIBLES=xiaomi,beryllium$"; then
+    echo "FAIL: GMOBILE_DT_COMPATIBLES=xiaomi,beryllium missing from live Phosh process environment (pmaports#3458)!" >&2
+    exit 1
+  fi
+  DOCTOR_OUT="$(beryllium-doctor --check || true)"
+  grep -q "Phosh camera notch override configured" <<< "${DOCTOR_OUT}"
+  grep -q "ALSA UCM2 VoiceCall profile includes PipeWire Headphones/Mic fix" <<< "${DOCTOR_OUT}"
+  NON_QCOM_FAILED="$(systemctl --failed --no-legend --no-pager | grep -Ev "pd-mapper|rmtfs|hexagonrpcd" || true)"
   if [[ -n "${NON_QCOM_FAILED}" ]]; then
     echo "FAIL: Unexpected failed system units:" >&2
     echo "${NON_QCOM_FAILED}" >&2
@@ -202,7 +210,7 @@ vm_ssh '
     echo "${USER_FAILED}" >&2
     exit 1
   fi
-  echo "[PASS] Live VM runtime audit passed (Phosh, Stevia, PipeWire, NetworkManager, wallpaper, XDG_CURRENT_DESKTOP, groups)."
+  echo "[PASS] Live VM runtime audit passed (Phosh, notch env, Stevia, PipeWire, NetworkManager, power/regdom services, beryllium-doctor)."
 '
 
 if [[ "${SMOKE_ONLY}" == "1" ]]; then

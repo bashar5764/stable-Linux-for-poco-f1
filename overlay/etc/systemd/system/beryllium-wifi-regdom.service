@@ -1,0 +1,12 @@
+[Unit]
+Description=Apply Poco F1 WCN3990 Wireless Regulatory Domain (Non-CN VHT80 Fix)
+After=systemd-udevd.service
+Before=NetworkManager.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/lib/beryllium/wifi-regdom.sh
+
+[Install]
+WantedBy=multi-user.target

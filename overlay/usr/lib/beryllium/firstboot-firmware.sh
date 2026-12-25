@@ -16,10 +16,25 @@ ensure_xiaomi_symlink() {
   done
 }
 
+ensure_hexagonfs_links() {
+  local sensors_root="/var/lib/droid-juicer/sensors"
+  if [[ -d "${sensors_root}" ]]; then
+    chmod -R a+rX "${sensors_root}" 2>/dev/null || true
+    mkdir -p /usr/share/qcom/sdm845/Xiaomi
+    local name
+    for name in beryllium beryllium-tianma beryllium-ebbg; do
+      if [[ ! -e "/usr/share/qcom/sdm845/Xiaomi/${name}" ]]; then
+        ln -s "${sensors_root}" "/usr/share/qcom/sdm845/Xiaomi/${name}"
+      fi
+    done
+  fi
+}
+
 if [[ -f "/usr/lib/firmware/qcom/sdm845/beryllium/a630_zap.mbn" ]] || \
    [[ -f "/usr/lib/firmware/updates/qcom/sdm845/beryllium/a630_zap.mbn" ]]; then
   echo "beryllium-firstboot-firmware: Proprietary firmware already present."
   ensure_xiaomi_symlink
+  ensure_hexagonfs_links
   touch "${STAMP}"
   exit 0
 fi
@@ -42,6 +57,7 @@ fi
 echo "beryllium-firstboot-firmware: Running droid-juicer to extract firmware from Android partitions..."
 if droid-juicer; then
   ensure_xiaomi_symlink
+  ensure_hexagonfs_links
   if [[ -f "/usr/lib/firmware/qcom/sdm845/beryllium/a630_zap.mbn" ]] || \
      [[ -f "/usr/lib/firmware/updates/qcom/sdm845/beryllium/a630_zap.mbn" ]]; then
     touch "${STAMP}"

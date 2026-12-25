@@ -78,6 +78,7 @@ BUILD_ORDER=(
   rmtfs
   pd-mapper
   tqftpserv
+  hexagonrpcd
   pil-squasher
   droid-juicer
   beryllium-ucm

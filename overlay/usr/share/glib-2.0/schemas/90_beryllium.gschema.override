@@ -7,3 +7,13 @@ picture-uri-dark='file:///usr/share/backgrounds/gnome/blobs-d.svg'
 
 [org.gnome.desktop.screensaver]
 picture-uri='file:///usr/share/backgrounds/gnome/blobs-d.svg'
+
+[org.gnome.desktop.session]
+idle-delay=uint32 60
+
+[org.gnome.settings-daemon.plugins.power]
+idle-dim=true
+ambient-enabled=true
+sleep-inactive-battery-type='suspend'
+sleep-inactive-battery-timeout=300
+sleep-inactive-ac-type='nothing'

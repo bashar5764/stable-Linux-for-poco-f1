@@ -29,7 +29,7 @@ if [[ -L "${ROOTFS_DIR}/etc/systemd/system/multi-user.target.wants/systemd-netwo
 fi
 echo "[PASS] Offline boot-stall services masked and systemd-networkd disabled."
 
-# 2. Verify all required daily-driver, DNS, Qualcomm, and recovery services are enabled
+# 2. Verify all required daily-driver, DNS, Qualcomm, SLPI, Wi-Fi/power, and recovery services are enabled
 REQUIRED_ENABLED=(
   "multi-user.target.wants/NetworkManager.service"
   "sysinit.target.wants/systemd-resolved.service"
@@ -40,7 +40,12 @@ REQUIRED_ENABLED=(
   "multi-user.target.wants/rmtfs.service"
   "multi-user.target.wants/pd-mapper.service"
   "multi-user.target.wants/tqftpserv.service"
+  "multi-user.target.wants/hexagonrpcd-sdsp.service"
+  "graphical.target.wants/power-profiles-daemon.service"
   "multi-user.target.wants/beryllium-usb-gadget.service"
+  "multi-user.target.wants/beryllium-wifi-regdom.service"
+  "multi-user.target.wants/beryllium-power-tune.service"
+  "timers.target.wants/beryllium-connectivity-watchdog.timer"
   "multi-user.target.wants/beryllium-resize-rootfs.service"
   "multi-user.target.wants/beryllium-firstboot-firmware.service"
 )
@@ -51,10 +56,11 @@ for rel in "${REQUIRED_ENABLED[@]}"; do
 done
 if [[ "${UI}" == "phosh" ]]; then
   [[ -L "${ROOTFS_DIR}/etc/systemd/system/display-manager.service" ]] || die "display-manager.service (greetd) not enabled!"
-  grep -q 'XDG_CURRENT_DESKTOP=Phosh:GNOME.*phosh-session' "${ROOTFS_DIR}/etc/greetd/config.toml" || die "greetd config missing XDG_CURRENT_DESKTOP=Phosh:GNOME phosh-session!"
-  grep -q 'XDG_CURRENT_DESKTOP=.*Phosh:GNOME' "${ROOTFS_DIR}/etc/profile.d/beryllium-wayland.sh" || die "beryllium-wayland.sh missing XDG_CURRENT_DESKTOP=Phosh:GNOME!"
+  grep -q 'GMOBILE_DT_COMPATIBLES=xiaomi,beryllium.*XDG_CURRENT_DESKTOP=Phosh:GNOME.*phosh-session' "${ROOTFS_DIR}/etc/greetd/config.toml" || die "greetd config missing GMOBILE_DT_COMPATIBLES=xiaomi,beryllium or XDG_CURRENT_DESKTOP=Phosh:GNOME!"
+  grep -q 'GMOBILE_DT_COMPATIBLES=' "${ROOTFS_DIR}/etc/profile.d/beryllium-wayland.sh" || die "beryllium-wayland.sh missing GMOBILE_DT_COMPATIBLES!"
+  grep -q 'GMOBILE_DT_COMPATIBLES=xiaomi,beryllium' "${ROOTFS_DIR}/etc/environment.d/50-beryllium-phosh.conf" || die "50-beryllium-phosh.conf missing GMOBILE_DT_COMPATIBLES=xiaomi,beryllium!"
 fi
-echo "[PASS] All required systemd services and display manager config verified."
+echo "[PASS] All required systemd services, Phosh notch override, and display manager config verified."
 
 # 3. Verify clean CA trust store (catches p11-kit chroot CA bind-mount bugs)
 CA_BUNDLE="${ROOTFS_DIR}/etc/ca-certificates/extracted/tls-ca-bundle.pem"
@@ -75,18 +81,29 @@ grep -q "LABEL=${ROOTFS_LABEL}" "${ROOTFS_DIR}/etc/fstab" || die "/etc/fstab mis
 [[ "$(readlink "${ROOTFS_DIR}/etc/resolv.conf")" == "/run/systemd/resolve/stub-resolv.conf" ]] || die "/etc/resolv.conf symlink mismatch!"
 echo "[PASS] Target rootfs hygiene verified (no build-only leftovers)."
 
-# 5. Verify daily-driver binaries, diagnostic CLI, kernel, DTBs & initramfs contents
+# 5. Verify daily-driver binaries, diagnostic CLIs, audio/Wi-Fi/Firefox configs, kernel, DTBs & initramfs
 REQUIRED_BINS=(
   /usr/bin/beryllium-doctor
+  /usr/bin/beryllium-sim-tool
+  /usr/bin/beryllium-usb-mode
   /usr/lib/beryllium/usb-gadget.sh
+  /usr/lib/beryllium/wifi-regdom.sh
+  /usr/lib/beryllium/modem-wifi-watchdog.sh
+  /usr/lib/beryllium/power-tune.sh
   /usr/lib/beryllium/resize-rootfs.sh
   /usr/lib/beryllium/firstboot-firmware.sh
   /usr/lib/beryllium/firstboot-welcome.sh
   /usr/lib/beryllium/repack-bootimg.sh
+  /usr/bin/hexagonrpcd
   /usr/bin/droid-juicer
   /usr/bin/pil-squasher
   /usr/bin/nmcli
   /usr/bin/mmcli
+  /usr/bin/qmicli
+  /usr/bin/iw
+  /usr/bin/alsaucm
+  /usr/bin/amixer
+  /usr/bin/pactl
 )
 if [[ "${UI}" == "phosh" ]]; then
   REQUIRED_BINS+=(
@@ -109,16 +126,23 @@ done
 if [[ "${UI}" == "phosh" ]]; then
   [[ -f "${ROOTFS_DIR}/usr/share/backgrounds/gnome/blobs-d.svg" ]] || die "Missing gnome-backgrounds wallpaper blobs-d.svg!"
   [[ -f "${ROOTFS_DIR}/usr/share/glib-2.0/schemas/90_beryllium.gschema.override" ]] || die "Missing 90_beryllium.gschema.override!"
+  [[ -f "${ROOTFS_DIR}/usr/lib/firefox/defaults/pref/90-beryllium-mobile.js" ]] || die "Missing Firefox Freedreno mobile prefs!"
 fi
+grep -q 'SectionDevice."Headphones"' "${ROOTFS_DIR}/usr/share/alsa/ucm2/Xiaomi/beryllium/VoiceCall.conf" || die "VoiceCall.conf missing Headphones fix (pmaports#3353)!"
+if grep -q 'device.profile = "HiFi"' "${ROOTFS_DIR}/usr/share/wireplumber/wireplumber.conf.d/51-beryllium-camera-audio.conf"; then
+  die "WirePlumber rule hardcodes device.profile=HiFi, which blocks callaudiod Voice Call switching!"
+fi
+grep -q 'wifi.powersave = 2' "${ROOTFS_DIR}/etc/NetworkManager/conf.d/20-beryllium-wifi.conf" || die "Missing NetworkManager Wi-Fi powersave disable rule!"
+[[ -f "${ROOTFS_DIR}/etc/pipewire/pipewire.conf.d/10-beryllium-clock.conf" ]] || die "Missing PipeWire 48 kHz clock stability config!"
 grep -E '^network:.*\balarm\b' "${ROOTFS_DIR}/etc/group" >/dev/null || die "Default user alarm missing from 'network' group!"
 grep -E '^rfkill:.*\balarm\b' "${ROOTFS_DIR}/etc/group" >/dev/null || die "Default user alarm missing from 'rfkill' group!"
 [[ -f "${ROOTFS_DIR}/boot/Image-beryllium" ]] || die "Missing kernel /boot/Image-beryllium"
 [[ -f "${ROOTFS_DIR}/boot/dtbs/qcom/sdm845-xiaomi-beryllium-tianma.dtb" ]] || die "Missing Tianma DTB"
 [[ -f "${ROOTFS_DIR}/boot/dtbs/qcom/sdm845-xiaomi-beryllium-ebbg.dtb" ]] || die "Missing EBBG DTB"
 [[ -s "${ROOTFS_DIR}/boot/initramfs-linux-beryllium.img" ]] || die "Missing initramfs-linux-beryllium.img"
-echo "[PASS] All daily-driver binaries, beryllium-doctor, kernel, and dual-panel DTBs present."
+echo "[PASS] All daily-driver binaries, SLPI/PipeWire/Wi-Fi/Firefox fixes, kernel, and dual-panel DTBs present."
 
-# 6. Verify systemd units & beryllium-doctor inside aarch64 chroot via QEMU
+# 6. Verify systemd units & beryllium CLIs inside aarch64 chroot via QEMU
 QEMU_BIN="$(command -v qemu-aarch64-static || true)"
 if [[ -n "${QEMU_BIN}" && "$(id -u)" -eq 0 ]]; then
   ensure_qemu_binfmt
@@ -126,14 +150,20 @@ if [[ -n "${QEMU_BIN}" && "$(id -u)" -eq 0 ]]; then
   trap 'rm -f "${ROOTFS_DIR}/usr/bin/qemu-aarch64-static"' EXIT
 
   chroot "${ROOTFS_DIR}" /usr/bin/beryllium-doctor --help >/dev/null
+  chroot "${ROOTFS_DIR}" /usr/bin/beryllium-sim-tool --help >/dev/null
+  chroot "${ROOTFS_DIR}" /usr/bin/beryllium-usb-mode --help >/dev/null
   chroot "${ROOTFS_DIR}" /usr/bin/systemd-analyze verify \
     /etc/systemd/system/beryllium-usb-gadget.service \
+    /etc/systemd/system/beryllium-wifi-regdom.service \
+    /etc/systemd/system/beryllium-power-tune.service \
+    /etc/systemd/system/beryllium-connectivity-watchdog.service \
+    /etc/systemd/system/beryllium-connectivity-watchdog.timer \
     /etc/systemd/system/beryllium-resize-rootfs.service \
     /etc/systemd/system/beryllium-firstboot-firmware.service
 
   rm -f "${ROOTFS_DIR}/usr/bin/qemu-aarch64-static"
   trap - EXIT
-  echo "[PASS] aarch64 QEMU verification passed (beryllium-doctor --help & systemd-analyze verify)."
+  echo "[PASS] aarch64 QEMU verification passed (beryllium CLIs & systemd-analyze verify)."
 fi
 
 # 7. Verify ext4 filesystem integrity, 4K block size, and ARCH_ROOT label

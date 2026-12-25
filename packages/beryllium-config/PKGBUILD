@@ -1,20 +1,26 @@
 # Maintainer: Arch Linux ARM Beryllium Port
 pkgname=beryllium-config
-pkgver=1.1.3
+pkgver=1.2.0
 pkgrel=1
-pkgdesc="Device configuration, systemd services, udev rules, beryllium-doctor, and USB gadget SSH for Xiaomi Poco F1"
+pkgdesc="Device configuration, systemd services, udev rules, beryllium-doctor, SIM/USB helpers, and USB gadget SSH for Xiaomi Poco F1"
 arch=('any')
-url="https://github.com/bashar5764/Test"
+url="https://github.com/bashar5764/stable-Linux-for-poco-f1"
 license=('MIT')
 depends=(
   'systemd'
   'networkmanager'
+  'iw'
+  'wireless-regdb'
   'bluez'
   'pipewire'
   'wireplumber'
+  'alsa-utils'
+  'libpulse'
   'dnsmasq'
   'e2fsprogs'
   'zram-generator'
+  'upower'
+  'power-profiles-daemon'
   'beryllium-ucm'
 )
 optdepends=(
@@ -23,7 +29,10 @@ optdepends=(
   'rmtfs: Qualcomm modem remote filesystem'
   'pd-mapper: Qualcomm protection domain mapper'
   'tqftpserv: Qualcomm TFTP server over QRTR'
-  'iio-sensor-proxy: accelerometer, gyro, and proximity sensors'
+  'hexagonrpcd: Qualcomm SLPI/SDSP FastRPC reverse-tunnel daemon for sensors'
+  'libssc: Qualcomm Snapdragon Sensor Core library'
+  'iio-sensor-proxy: accelerometer, magnetometer, ambient light, and proximity sensors'
+  'libqmi: qmicli for SIM slot switching and UIM AID provisioning'
   'feedbackd: haptic and LED feedback daemon'
   'libcamera: experimental mainline camera stack'
 )
@@ -41,7 +50,5 @@ package() {
     install -Dm755 "${overlay_dir}/../scripts/mkbootimg-v0.py" "${pkgdir}/usr/lib/beryllium/mkbootimg-v0.py"
   fi
   chmod 755 "${pkgdir}"/usr/lib/beryllium/*.sh
-  if [[ -f "${pkgdir}/usr/bin/beryllium-doctor" ]]; then
-    chmod 755 "${pkgdir}/usr/bin/beryllium-doctor"
-  fi
+  chmod 755 "${pkgdir}"/usr/bin/beryllium-*
 }

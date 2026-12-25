@@ -61,7 +61,7 @@ This guide is written for **first-time users with zero Linux or Android SDK know
 If you already have **TWRP** or **OrangeFox** recovery installed on your Poco F1:
 
 ### Option B1: All-in-One Recovery Zip (Flashes Rootfs + Dual-Boot Kernel)
-1. Download **`archlinuxarm-beryllium-phosh-full-recovery-installer.zip`** from the [GitHub Releases](https://github.com/bashar5764/Test/releases/latest) page onto your phone's internal storage (`/sdcard/Download`).
+1. Download **`archlinuxarm-beryllium-phosh-full-recovery-installer.zip`** from the [GitHub Releases](https://github.com/bashar5764/stable-Linux-for-poco-f1/releases/latest) page onto your phone's internal storage (`/sdcard/Download`).
 2. Insert your blank **8 GB+ microSD card** into the Poco F1.
 3. Boot into TWRP/OrangeFox (**Volume Up + Power**).
 4. Tap **Install** -> pick `archlinuxarm-beryllium-phosh-full-recovery-installer.zip` -> **Swipe to Confirm Flash**.

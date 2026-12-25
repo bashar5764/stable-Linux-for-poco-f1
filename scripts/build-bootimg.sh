@@ -69,7 +69,7 @@ if [[ ! -f "${INITRAMFS}" ]]; then
   fi
 fi
 
-CMDLINE="root=LABEL=${ROOTFS_LABEL} rw rootwait console=tty0 video=efifb:off pd_ignore_unused clk_ignore_unused"
+CMDLINE="root=LABEL=${ROOTFS_LABEL} rw rootwait console=tty0 loglevel=4 video=efifb:off pd_ignore_unused clk_ignore_unused"
 
 log "Compressing kernel Image with gzip -9..."
 gzip -9 -c "${KERNEL_IMAGE}" > "${TMP_WORK}/Image.gz"

@@ -4,7 +4,7 @@
   Foolproof Guided Installer for Arch Linux ARM (Mainline) on Xiaomi Poco F1 (beryllium) — Windows 10/11
 .DESCRIPTION
   Automatically downloads official Google Android platform-tools (adb/fastboot) and verified
-  GitHub Release files for bashar5764/Test, checks device codename == beryllium and unlocked
+  GitHub Release files for bashar5764/stable-Linux-for-poco-f1, checks device codename == beryllium and unlocked
   bootloader, guides microSD flashing, supports zero-risk test booting, and flashes recovery safely.
   NEVER modifies Android's boot, system, vendor, or userdata partitions.
 #>
@@ -15,7 +15,7 @@ param(
   [ValidateSet("", "tianma", "ebbg")]
   [string]$Panel = "",
   [string]$RestoreImage = "",
-  [string]$Repo = "bashar5764/Test",
+  [string]$Repo = "bashar5764/stable-Linux-for-poco-f1",
   [string]$Ui = "phosh"
 )
 

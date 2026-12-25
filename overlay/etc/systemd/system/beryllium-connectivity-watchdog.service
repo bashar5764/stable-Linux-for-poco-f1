@@ -1,0 +1,7 @@
+[Unit]
+Description=Xiaomi Poco F1 Wi-Fi & Cellular Modem Recovery Watchdog (pmaports#3486)
+After=NetworkManager.service ModemManager.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/beryllium/modem-wifi-watchdog.sh

@@ -149,6 +149,8 @@ CORE_PACKAGES=(
   rmtfs
   pd-mapper
   tqftpserv
+  hexagonrpcd
+  libssc
   droid-juicer
   pil-squasher
   mesa
@@ -156,6 +158,9 @@ CORE_PACKAGES=(
   linux-firmware-qcom
   linux-firmware-atheros
   networkmanager
+  iw
+  wireless-regdb
+  libqmi
   bluez
   bluez-utils
   pipewire
@@ -163,12 +168,16 @@ CORE_PACKAGES=(
   pipewire-pulse
   pipewire-jack
   wireplumber
+  alsa-utils
+  libpulse
   noto-fonts
   modemmanager
   callaudiod
   iio-sensor-proxy
   feedbackd
   feedbackd-device-themes
+  upower
+  power-profiles-daemon
   libcamera
   pipewire-libcamera
   v4l-utils
@@ -244,7 +253,7 @@ FSTAB
     systemd-networkd-wait-online.service \
     NetworkManager-wait-online.service 2>/dev/null || true
 
-  # Enable core, DNS, Qualcomm modem, sensor, dual-boot first-boot, and UI services
+  # Enable core, DNS, Qualcomm modem, SLPI sensor, Wi-Fi/power tuning, dual-boot first-boot, and UI services
   systemctl enable \
     NetworkManager.service \
     systemd-resolved.service \
@@ -255,8 +264,13 @@ FSTAB
     rmtfs.service \
     pd-mapper.service \
     tqftpserv.service \
+    hexagonrpcd-sdsp.service \
     iio-sensor-proxy.service \
+    power-profiles-daemon.service \
     beryllium-usb-gadget.service \
+    beryllium-wifi-regdom.service \
+    beryllium-power-tune.service \
+    beryllium-connectivity-watchdog.timer \
     beryllium-resize-rootfs.service \
     beryllium-firstboot-firmware.service
 
@@ -294,7 +308,7 @@ if [[ "${UI}" == "phosh" ]]; then
 vt = 7
 
 [default_session]
-command = "env XDG_CURRENT_DESKTOP=Phosh:GNOME XDG_SESSION_DESKTOP=phosh XDG_SESSION_TYPE=wayland phosh-session"
+command = "env GMOBILE_DT_COMPATIBLES=xiaomi,beryllium XDG_CURRENT_DESKTOP=Phosh:GNOME XDG_SESSION_DESKTOP=phosh XDG_SESSION_TYPE=wayland MOZ_ENABLE_WAYLAND=1 phosh-session"
 user = "${DEFAULT_USER}"
 GREETD
 fi

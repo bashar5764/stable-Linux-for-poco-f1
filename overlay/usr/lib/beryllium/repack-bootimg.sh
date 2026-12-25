@@ -71,7 +71,7 @@ cat "${TMPDIR}/Image.gz" "${DTB}" > "${TMPDIR}/Image.gz-dtb"
   --header_version 0 \
   --os_version 12.0.0 \
   --os_patch_level 2026-12 \
-  --cmdline "root=LABEL=ARCH_ROOT rw rootwait console=tty0 video=efifb:off pd_ignore_unused clk_ignore_unused" \
+  --cmdline "root=LABEL=ARCH_ROOT rw rootwait console=tty0 loglevel=4 video=efifb:off pd_ignore_unused clk_ignore_unused" \
   -o "${OUT_IMG}"
 
 SIZE="$(stat -c %s "${OUT_IMG}")"

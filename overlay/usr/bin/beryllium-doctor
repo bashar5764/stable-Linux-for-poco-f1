@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# beryllium-doctor: On-device hardware diagnostic, health check, and self-heal utility
+# beryllium-doctor v2: On-device hardware diagnostic, health check, and self-heal utility
 # for Xiaomi Poco F1 (beryllium) running Arch Linux ARM Mainline.
 
 MODE="check"
 REPORT_FILE=""
+WIFI_SSID=""
+SIM_SLOT=""
 PASS_COUNT=0
 WARN_COUNT=0
 FAIL_COUNT=0
@@ -15,10 +17,15 @@ usage() {
 Usage: beryllium-doctor [options]
 
 Options:
-  --check            Run full hardware & service health check (default)
-  --fix              Attempt automatic self-heal (CA trust, firmware symlinks/extraction, modem/Wi-Fi services)
-  --report [FILE]    Save a sanitized bug-report bundle for GitHub Issues / XDA threads
-  -h, --help         Show this help message
+  --check              Run full hardware & service health check (default)
+  --fix                Auto self-heal (CA trust, firmware/HexagonFS links, Wi-Fi regdom, daemons)
+  --recover-net        Trigger immediate non-reboot Wi-Fi (ath10k) + cellular modem recovery
+  --wifi-24g <SSID>    Pin a dual-band Wi-Fi connection to 2.4 GHz (bg) to avoid 5 GHz drop issues
+  --sim-switch <1|2>   Switch active SIM slot & auto-provision AID via beryllium-sim-tool
+  --audio-check        Run PipeWire, WirePlumber, ALSA UCM2, and TAS2559 audio diagnostics
+  --collect-pstore     Inspect persistent ramoops/pstore crash or early-boot hang logs
+  --report [FILE]      Save a sanitized diagnostic report (IMEI/phone numbers redacted)
+  -h, --help           Show this help message
 EOF
 }
 
@@ -26,6 +33,21 @@ while [[ $# -gt 0 ]]; do
   case "$1" in
     --check) MODE="check"; shift ;;
     --fix) MODE="fix"; shift ;;
+    --recover-net) MODE="recover-net"; shift ;;
+    --audio-check) MODE="audio-check"; shift ;;
+    --collect-pstore) MODE="collect-pstore"; shift ;;
+    --wifi-24g)
+      MODE="wifi-24g"
+      WIFI_SSID="${2:-}"
+      [[ -n "${WIFI_SSID}" ]] || { echo "ERROR: --wifi-24g requires an SSID/connection name." >&2; exit 1; }
+      shift 2
+      ;;
+    --sim-switch)
+      MODE="sim-switch"
+      SIM_SLOT="${2:-}"
+      [[ "${SIM_SLOT}" == "1" || "${SIM_SLOT}" == "2" ]] || { echo "ERROR: --sim-switch requires 1 or 2." >&2; exit 1; }
+      shift 2
+      ;;
     --report)
       MODE="report"
       if [[ $# -gt 1 && "${2}" != -* ]]; then
@@ -60,11 +82,61 @@ find_fw_file() {
   return 1
 }
 
+check_pstore() {
+  if [[ -d /sys/fs/pstore ]]; then
+    local files
+    files="$(find /sys/fs/pstore -mindepth 1 -maxdepth 1 2>/dev/null || true)"
+    if [[ -n "${files}" ]]; then
+      warn "Persistent pstore/ramoops crash logs found in /sys/fs/pstore (run 'beryllium-doctor --collect-pstore')"
+    else
+      pass "pstore/ramoops mounted and clean (no previous panic logs)"
+    fi
+  else
+    warn "/sys/fs/pstore not mounted (normal in VM/container)"
+  fi
+}
+
+check_battery_pmi8998() {
+  local bat_dir="" usb_dir=""
+  for cand in /sys/class/power_supply/qcom-battery /sys/class/power_supply/battery; do
+    if [[ -d "${cand}" ]]; then bat_dir="${cand}"; break; fi
+  done
+  for cand in /sys/class/power_supply/qcom-smb2-usb /sys/class/power_supply/usb; do
+    if [[ -d "${cand}" ]]; then usb_dir="${cand}"; break; fi
+  done
+
+  if [[ -z "${bat_dir}" ]]; then
+    warn "Battery power_supply sysfs not present (running in VM/container?)"
+    return 0
+  fi
+
+  local cap status cur_ua volt_uv usb_online
+  cap="$(cat "${bat_dir}/capacity" 2>/dev/null || echo "?")"
+  status="$(cat "${bat_dir}/status" 2>/dev/null || echo "unknown")"
+  cur_ua="$(cat "${bat_dir}/current_now" 2>/dev/null || echo "0")"
+  volt_uv="$(cat "${bat_dir}/voltage_now" 2>/dev/null || echo "0")"
+  usb_online="?"
+  if [[ -n "${usb_dir}" && -r "${usb_dir}/online" ]]; then
+    usb_online="$(cat "${usb_dir}/online" 2>/dev/null || echo "?")"
+  fi
+
+  local cur_ma volt_mv
+  cur_ma=$(( cur_ua / 1000 ))
+  volt_mv=$(( volt_uv / 1000 ))
+
+  # Detect pmaports#3023 false-charging condition: status=Charging when USB is offline
+  if [[ "${status}" == "Charging" && "${usb_online}" == "0" ]]; then
+    warn "Battery ${cap}% (${volt_mv} mV, ${cur_ma} mA) — pmi8998 false-charging state detected (status=Charging while usb/online=0; pmaports#3023)"
+  else
+    pass "Battery ${cap}% (${status}, ${volt_mv} mV, ${cur_ma} mA, usb_online=${usb_online})"
+  fi
+}
+
 run_checks() {
-  echo "Xiaomi Poco F1 (beryllium) Arch Linux ARM — beryllium-doctor"
+  echo "Xiaomi Poco F1 (beryllium) Arch Linux ARM — beryllium-doctor v2"
   echo "Date: $(date -u '+%Y-%m-%d %H:%M:%S UTC')"
 
-  section "1. Kernel, Device Tree & Display Panel"
+  section "1. Kernel, Device Tree, Display Panel & Phosh Notch"
   local krel compat panel
   krel="$(uname -r)"
   if [[ "${krel}" == *"sdm845"* || "${krel}" == *"beryllium"* ]]; then
@@ -85,10 +157,19 @@ run_checks() {
       warn "Unexpected device-tree compatible: ${compat}"
     fi
   else
-    warn "/proc/device-tree/compatible not readable (running in container/chroot?)"
+    warn "/proc/device-tree/compatible not readable (running in container/VM?)"
   fi
 
-  section "2. Proprietary Qualcomm Firmware"
+  if grep -q 'GMOBILE_DT_COMPATIBLES=xiaomi,beryllium' /etc/environment.d/50-beryllium-phosh.conf 2>/dev/null || \
+     [[ "${GMOBILE_DT_COMPATIBLES:-}" == *"xiaomi,beryllium"* ]]; then
+    pass "Phosh camera notch override configured (GMOBILE_DT_COMPATIBLES=xiaomi,beryllium)"
+  else
+    fail "Phosh camera notch override missing (pmaports#3458) — check /etc/environment.d/50-beryllium-phosh.conf"
+  fi
+
+  check_pstore
+
+  section "2. Proprietary Qualcomm Firmware & HexagonFS Sensors"
   local fw_missing=0
   local fw_list=(
     "qcom/sdm845/beryllium/a630_zap.mbn"
@@ -118,7 +199,19 @@ run_checks() {
     fail "${fw_missing} firmware blob(s) missing — run 'sudo beryllium-doctor --fix' or 'sudo droid-juicer'"
   fi
 
-  section "3. Systemd Services & Qualcomm Daemons"
+  if [[ -d /var/lib/droid-juicer/sensors/dsp/sdsp ]]; then
+    pass "SLPI HexagonFS sensor assets extracted (/var/lib/droid-juicer/sensors)"
+  else
+    warn "SLPI sensor assets missing in /var/lib/droid-juicer/sensors (extracted on physical phone by droid-juicer)"
+  fi
+
+  if [[ -e /dev/fastrpc-sdsp ]]; then
+    pass "FastRPC SLPI device node /dev/fastrpc-sdsp present"
+  else
+    warn "/dev/fastrpc-sdsp not present (requires physical SDM845 + slpi.mbn)"
+  fi
+
+  section "3. Systemd Services, Qualcomm Daemons & SLPI Sensors"
   if command -v systemctl >/dev/null 2>&1 && [[ -d /run/systemd/system ]]; then
     local core_units=(
       NetworkManager.service
@@ -129,9 +222,12 @@ run_checks() {
       rmtfs.service
       pd-mapper.service
       tqftpserv.service
+      power-profiles-daemon.service
       greetd.service
       sshd.service
       beryllium-usb-gadget.service
+      beryllium-wifi-regdom.service
+      beryllium-power-tune.service
     )
     for unit in "${core_units[@]}"; do
       local state
@@ -140,6 +236,16 @@ run_checks() {
         pass "Service active: ${unit}"
       else
         warn "Service ${unit} state: ${state:-unknown}"
+      fi
+    done
+
+    for opt_unit in hexagonrpcd-sdsp.service iio-sensor-proxy.service; do
+      local ostate
+      ostate="$(systemctl is-active "${opt_unit}" 2>/dev/null || true)"
+      if [[ "${ostate}" == "active" ]]; then
+        pass "Sensor daemon active: ${opt_unit}"
+      else
+        warn "Sensor daemon ${opt_unit} state: ${ostate:-inactive} (active when /dev/fastrpc-sdsp exists)"
       fi
     done
 
@@ -155,17 +261,29 @@ run_checks() {
     warn "systemd is not PID 1 (running outside booted phone); skipping live service status"
   fi
 
-  section "4. HTTPS CA Trust, Network, Modem, Audio & Storage"
+  section "4. Wi-Fi Regdomain, Modem, Audio, Battery & Storage"
   if [[ -s /etc/ssl/certs/ca-certificates.crt ]] && grep -q "BEGIN CERTIFICATE" /etc/ssl/certs/ca-certificates.crt 2>/dev/null; then
     pass "System CA certificate bundle is valid"
   else
     fail "System CA certificate bundle missing or empty — run 'sudo beryllium-doctor --fix'"
   fi
 
+  if command -v iw >/dev/null 2>&1; then
+    local reg_country
+    reg_country="$(iw reg get 2>/dev/null | awk '/^country /{print $2; exit}' | tr -d ':' || true)"
+    if [[ "${reg_country}" == "CN" ]]; then
+      warn "Wi-Fi regulatory domain is CN (causes 80 MHz VHT errors) — edit /etc/beryllium/wireless-regdom.conf and run 'sudo beryllium-doctor --fix'"
+    else
+      pass "Wi-Fi regulatory domain: ${reg_country:-00}"
+    fi
+  else
+    warn "iw utility missing"
+  fi
+
   if ip link show wlan0 >/dev/null 2>&1; then
     pass "Wi-Fi interface wlan0 detected"
   else
-    warn "Wi-Fi interface wlan0 not detected (may require firmware reboot or ath10k reload)"
+    warn "Wi-Fi interface wlan0 not detected (may require firmware reboot or 'sudo beryllium-doctor --recover-net')"
   fi
 
   if ip link show usb0 >/dev/null 2>&1; then
@@ -183,6 +301,14 @@ run_checks() {
       warn "No cellular modem registered yet (${modems:-none})"
     fi
   fi
+
+  if grep -q 'SectionDevice."Headphones"' /usr/share/alsa/ucm2/Xiaomi/beryllium/VoiceCall.conf 2>/dev/null; then
+    pass "ALSA UCM2 VoiceCall profile includes PipeWire Headphones/Mic fix (pmaports#3353)"
+  else
+    warn "ALSA UCM2 VoiceCall.conf missing Headphones fix"
+  fi
+
+  check_battery_pmi8998
 
   if command -v swapon >/dev/null 2>&1 && swapon --show 2>/dev/null | grep -q zram; then
     pass "ZRAM swap active"
@@ -207,14 +333,14 @@ run_fix() {
     exit 1
   fi
 
-  echo "Running beryllium-doctor automatic self-heal..."
+  echo "Running beryllium-doctor v2 automatic self-heal..."
 
   echo "1. Regenerating system CA trust store (update-ca-trust)..."
   if command -v update-ca-trust >/dev/null 2>&1; then
     update-ca-trust
   fi
 
-  echo "2. Ensuring firmware path symlinks and running droid-juicer if firmware is missing..."
+  echo "2. Ensuring firmware & HexagonFS SLPI sensor symlinks (and running droid-juicer if missing)..."
   if [[ ! -f /usr/lib/firmware/qcom/sdm845/beryllium/a630_zap.mbn ]] && \
      [[ ! -f /usr/lib/firmware/updates/qcom/sdm845/beryllium/a630_zap.mbn ]]; then
     if command -v droid-juicer >/dev/null 2>&1; then
@@ -227,10 +353,21 @@ run_fix() {
       ln -s ../beryllium "${base}/Xiaomi/beryllium"
     fi
   done
+  if [[ -d /var/lib/droid-juicer/sensors ]]; then
+    chmod -R a+rX /var/lib/droid-juicer/sensors 2>/dev/null || true
+    mkdir -p /usr/share/qcom/sdm845/Xiaomi
+    for name in beryllium beryllium-tianma beryllium-ebbg; do
+      [[ -e "/usr/share/qcom/sdm845/Xiaomi/${name}" ]] || ln -s /var/lib/droid-juicer/sensors "/usr/share/qcom/sdm845/Xiaomi/${name}"
+    done
+  fi
+
+  echo "3. Applying Wi-Fi regulatory domain & SDM845 power tuning..."
+  /usr/lib/beryllium/wifi-regdom.sh 2>/dev/null || true
+  /usr/lib/beryllium/power-tune.sh 2>/dev/null || true
 
   if [[ -d /run/systemd/system ]]; then
-    echo "3. Restarting Qualcomm & connectivity daemons..."
-    for svc in qrtr-ns rmtfs pd-mapper tqftpserv systemd-resolved NetworkManager ModemManager bluetooth; do
+    echo "4. Restarting Qualcomm, sensor & connectivity daemons..."
+    for svc in qrtr-ns rmtfs pd-mapper tqftpserv hexagonrpcd-sdsp iio-sensor-proxy systemd-resolved NetworkManager ModemManager bluetooth; do
       systemctl restart "${svc}.service" 2>/dev/null || true
     done
   fi
@@ -239,10 +376,64 @@ run_fix() {
   run_checks || true
 }
 
+run_recover_net() {
+  if [[ "$(id -u)" -ne 0 ]]; then
+    echo "ERROR: --recover-net must be run as root (try: sudo beryllium-doctor --recover-net)" >&2
+    exit 1
+  fi
+  /usr/lib/beryllium/modem-wifi-watchdog.sh --force
+}
+
+run_wifi_24g() {
+  if [[ "$(id -u)" -ne 0 ]]; then
+    echo "ERROR: --wifi-24g must be run as root (try: sudo beryllium-doctor --wifi-24g '${WIFI_SSID}')" >&2
+    exit 1
+  fi
+  echo "Pinning NetworkManager connection '${WIFI_SSID}' to 2.4 GHz (band=bg) to avoid 5 GHz drop issues..."
+  nmcli connection modify "${WIFI_SSID}" 802-11-wireless.band bg
+  nmcli connection down "${WIFI_SSID}" 2>/dev/null || true
+  nmcli connection up "${WIFI_SSID}" || true
+  echo "[OK] Connection '${WIFI_SSID}' pinned to 2.4 GHz (bg)."
+}
+
+run_audio_check() {
+  echo "=== ALSA Cards & PCMs ==="
+  aplay -l 2>&1 || true
+  arecord -l 2>&1 || true
+  echo ""
+  echo "=== ALSA UCM2 Status ==="
+  alsaucm -c hw:0 list _verbs 2>&1 || true
+  echo ""
+  echo "=== PipeWire / WirePlumber Status (run as user alarm if empty) ==="
+  wpctl status 2>&1 || true
+  pactl list cards short 2>&1 || true
+  echo ""
+  echo "=== TAS2559 Mixer Controls ==="
+  amixer -c 0 sget 'TAS2559 DAC Playback Volume' 2>&1 || true
+  amixer -c 0 sget 'Configuration' 2>&1 || true
+}
+
+run_collect_pstore() {
+  if [[ ! -d /sys/fs/pstore ]]; then
+    echo "/sys/fs/pstore is not mounted."
+    exit 0
+  fi
+  local found=0
+  for f in /sys/fs/pstore/*; do
+    [[ -e "${f}" ]] || continue
+    found=1
+    echo "=== ${f} ==="
+    tail -n 120 "${f}" 2>/dev/null || true
+  done
+  if (( found == 0 )); then
+    echo "No pstore/ramoops crash logs found (clean previous shutdown/boot)."
+  fi
+}
+
 run_report() {
   {
     echo "================================================================"
-    echo "Xiaomi Poco F1 (beryllium) Arch Linux ARM Diagnostic Report"
+    echo "Xiaomi Poco F1 (beryllium) Arch Linux ARM Diagnostic Report (v2)"
     echo "================================================================"
     run_checks || true
     echo ""
@@ -255,22 +446,55 @@ run_report() {
     echo "=== lsblk ==="
     lsblk -f 2>/dev/null || true
     echo ""
-    echo "=== Firmware listing ==="
-    find /usr/lib/firmware/qcom/sdm845 /usr/lib/firmware/updates/qcom/sdm845 /usr/lib/firmware/qca /usr/lib/firmware/updates/qca -maxdepth 3 2>/dev/null | sort || true
+    echo "=== Wi-Fi regdomain & devices ==="
+    iw reg get 2>/dev/null | head -n 25 || true
+    nmcli device status 2>/dev/null || true
+    echo ""
+    echo "=== ModemManager (redacted) ==="
+    if command -v mmcli >/dev/null 2>&1; then
+      mmcli -L 2>/dev/null || true
+      mmcli -m 0 2>/dev/null | grep -viE 'imei|equipment id|own:|numbers' || true
+    fi
+    echo ""
+    echo "=== Audio Diagnostics ==="
+    run_audio_check || true
+    echo ""
+    echo "=== Sensors (monitor-sensor 2s sample) ==="
+    if command -v timeout >/dev/null 2>&1 && command -v monitor-sensor >/dev/null 2>&1; then
+      timeout 2 monitor-sensor 2>&1 || true
+    fi
+    echo ""
+    echo "=== Power Supply sysfs ==="
+    for ps in /sys/class/power_supply/*; do
+      [[ -d "${ps}" ]] || continue
+      echo "-- ${ps} --"
+      grep -H . "${ps}/type" "${ps}/status" "${ps}/online" "${ps}/capacity" "${ps}/current_now" "${ps}/voltage_now" 2>/dev/null || true
+    done
+    echo ""
+    echo "=== Firmware & HexagonFS listing ==="
+    find /usr/lib/firmware/qcom/sdm845 /usr/lib/firmware/updates/qcom/sdm845 /usr/lib/firmware/qca /usr/lib/firmware/updates/qca /var/lib/droid-juicer/sensors -maxdepth 3 2>/dev/null | sort || true
+    echo ""
+    echo "=== pstore / ramoops ==="
+    run_collect_pstore || true
     echo ""
     echo "=== Recent kernel messages (errors/warnings) ==="
-    dmesg -l err,warn 2>/dev/null | tail -n 80 || true
+    dmesg -l err,warn 2>/dev/null | tail -n 100 || true
     echo ""
     echo "=== Failed systemd units ==="
     systemctl --failed --no-pager 2>/dev/null || true
   } > "${REPORT_FILE}" 2>&1
 
-  echo "Saved diagnostic report to: ${REPORT_FILE}"
-  echo "Attach this file when opening a GitHub Issue or XDA support post."
+  echo "Saved sanitized diagnostic report to: ${REPORT_FILE}"
+  echo "Attach this file when opening a GitHub Issue or pasting back for iterative debugging."
 }
 
 case "${MODE}" in
   check) run_checks ;;
   fix) run_fix ;;
+  recover-net) run_recover_net ;;
+  wifi-24g) run_wifi_24g ;;
+  sim-switch) exec /usr/bin/beryllium-sim-tool switch "${SIM_SLOT}" ;;
+  audio-check) run_audio_check ;;
+  collect-pstore) run_collect_pstore ;;
   report) run_report ;;
 esac

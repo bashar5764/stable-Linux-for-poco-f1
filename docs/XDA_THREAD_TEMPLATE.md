@@ -25,26 +25,26 @@ Native mainline **Arch Linux ARM (`aarch64`)** running **Linux 6.18.2 (`sdm845-m
 
 | Lock Screen | Passcode Keypad | Home & App Grid | Quick Settings |
 | :---: | :---: | :---: | :---: |
-| ![Lock Screen](https://raw.githubusercontent.com/bashar5764/Test/main/docs/screenshots/01-lockscreen.png) | ![Passcode Keypad](https://raw.githubusercontent.com/bashar5764/Test/main/docs/screenshots/01b-passcode-keypad.png) | ![Home Grid](https://raw.githubusercontent.com/bashar5764/Test/main/docs/screenshots/02-home-app-grid.png) | ![Quick Settings](https://raw.githubusercontent.com/bashar5764/Test/main/docs/screenshots/03-quick-settings.png) |
+| ![Lock Screen](https://raw.githubusercontent.com/bashar5764/stable-Linux-for-poco-f1/main/docs/screenshots/01-lockscreen.png) | ![Passcode Keypad](https://raw.githubusercontent.com/bashar5764/stable-Linux-for-poco-f1/main/docs/screenshots/01b-passcode-keypad.png) | ![Home Grid](https://raw.githubusercontent.com/bashar5764/stable-Linux-for-poco-f1/main/docs/screenshots/02-home-app-grid.png) | ![Quick Settings](https://raw.githubusercontent.com/bashar5764/stable-Linux-for-poco-f1/main/docs/screenshots/03-quick-settings.png) |
 
 | Console (`beryllium-doctor`) | Settings (Mobile) | Calls | Chatty (SMS) |
 | :---: | :---: | :---: | :---: |
-| ![Console](https://raw.githubusercontent.com/bashar5764/Test/main/docs/screenshots/04-console-doctor.png) | ![Settings](https://raw.githubusercontent.com/bashar5764/Test/main/docs/screenshots/05-settings.png) | ![Calls](https://raw.githubusercontent.com/bashar5764/Test/main/docs/screenshots/06-calls-dialer.png) | ![Chatty](https://raw.githubusercontent.com/bashar5764/Test/main/docs/screenshots/07-chatty-sms.png) |
+| ![Console](https://raw.githubusercontent.com/bashar5764/stable-Linux-for-poco-f1/main/docs/screenshots/04-console-doctor.png) | ![Settings](https://raw.githubusercontent.com/bashar5764/stable-Linux-for-poco-f1/main/docs/screenshots/05-settings.png) | ![Calls](https://raw.githubusercontent.com/bashar5764/stable-Linux-for-poco-f1/main/docs/screenshots/06-calls-dialer.png) | ![Chatty](https://raw.githubusercontent.com/bashar5764/stable-Linux-for-poco-f1/main/docs/screenshots/07-chatty-sms.png) |
 
 | Firefox Mobile | Files (Nautilus) | Phosh Mobile Settings | Contacts |
 | :---: | :---: | :---: | :---: |
-| ![Firefox](https://raw.githubusercontent.com/bashar5764/Test/main/docs/screenshots/08-firefox-mobile.png) | ![Files](https://raw.githubusercontent.com/bashar5764/Test/main/docs/screenshots/09-files-nautilus.png) | ![Mobile Settings](https://raw.githubusercontent.com/bashar5764/Test/main/docs/screenshots/10-mobile-settings.png) | ![Contacts](https://raw.githubusercontent.com/bashar5764/Test/main/docs/screenshots/11-contacts.png) |
+| ![Firefox](https://raw.githubusercontent.com/bashar5764/stable-Linux-for-poco-f1/main/docs/screenshots/08-firefox-mobile.png) | ![Files](https://raw.githubusercontent.com/bashar5764/stable-Linux-for-poco-f1/main/docs/screenshots/09-files-nautilus.png) | ![Mobile Settings](https://raw.githubusercontent.com/bashar5764/stable-Linux-for-poco-f1/main/docs/screenshots/10-mobile-settings.png) | ![Contacts](https://raw.githubusercontent.com/bashar5764/stable-Linux-for-poco-f1/main/docs/screenshots/11-contacts.png) |
 
 <details>
 <summary><b>More Apps &amp; Installer / Recovery Captures (Clocks, Calculator, Text Editor, Loupe, PC Installer, TWRP Harness)</b></summary>
 
 | Clocks | Calculator | Text Editor | Image Viewer |
 | :---: | :---: | :---: | :---: |
-| ![Clocks](https://raw.githubusercontent.com/bashar5764/Test/main/docs/screenshots/12-clocks.png) | ![Calculator](https://raw.githubusercontent.com/bashar5764/Test/main/docs/screenshots/13-calculator.png) | ![Text Editor](https://raw.githubusercontent.com/bashar5764/Test/main/docs/screenshots/14-text-editor.png) | ![Image Viewer](https://raw.githubusercontent.com/bashar5764/Test/main/docs/screenshots/15-image-viewer.png) |
+| ![Clocks](https://raw.githubusercontent.com/bashar5764/stable-Linux-for-poco-f1/main/docs/screenshots/12-clocks.png) | ![Calculator](https://raw.githubusercontent.com/bashar5764/stable-Linux-for-poco-f1/main/docs/screenshots/13-calculator.png) | ![Text Editor](https://raw.githubusercontent.com/bashar5764/stable-Linux-for-poco-f1/main/docs/screenshots/14-text-editor.png) | ![Image Viewer](https://raw.githubusercontent.com/bashar5764/stable-Linux-for-poco-f1/main/docs/screenshots/15-image-viewer.png) |
 
-![PC Installer](https://raw.githubusercontent.com/bashar5764/Test/main/docs/screenshots/16-pc-installer.png)
+![PC Installer](https://raw.githubusercontent.com/bashar5764/stable-Linux-for-poco-f1/main/docs/screenshots/16-pc-installer.png)
 
-![TWRP Recovery Harness](https://raw.githubusercontent.com/bashar5764/Test/main/docs/screenshots/17-twrp-recovery-harness.png)
+![TWRP Recovery Harness](https://raw.githubusercontent.com/bashar5764/stable-Linux-for-poco-f1/main/docs/screenshots/17-twrp-recovery-harness.png)
 
 </details>
 
@@ -74,7 +74,7 @@ Native mainline **Arch Linux ARM (`aarch64`)** running **Linux 6.18.2 (`sdm845-m
 ## Downloads & Verification
 All ready-to-flash images, TWRP/OrangeFox recovery zips, and verified `SHA256SUMS` are hosted on GitHub Releases:
 
-- **Latest Release:** https://github.com/bashar5764/Test/releases/latest
+- **Latest Release:** https://github.com/bashar5764/stable-Linux-for-poco-f1/releases/latest
 - **Included Files:**
   - `archlinuxarm-beryllium-phosh-full-recovery-installer.zip` — All-in-one TWRP/OrangeFox flashable ROM zip (auto-detects panel, backs up recovery, writes rootfs to microSD/ARCH_ROOT)
   - `archlinuxarm-beryllium-boot-recovery-installer.zip` — Lightweight (~60 MB) TWRP/OrangeFox dual-boot kernel zip
@@ -87,7 +87,7 @@ All ready-to-flash images, TWRP/OrangeFox recovery zips, and verified `SHA256SUM
 ---
 
 ## Installation (Zero-Knowledge Friendly)
-Full step-by-step instructions: **[Beginner Installation Guide](https://github.com/bashar5764/Test/blob/main/docs/BEGINNER_INSTALL_GUIDE.md)**
+Full step-by-step instructions: **[Beginner Installation Guide](https://github.com/bashar5764/stable-Linux-for-poco-f1/blob/main/docs/BEGINNER_INSTALL_GUIDE.md)**
 
 1. **Easiest (PC Installer):** Download repo -> double-click `INSTALL-WINDOWS.bat` (Windows) or run `./installer/install.sh` (Linux/macOS).
 2. **Phone-Only (TWRP / OrangeFox):** Insert an 8 GB+ microSD card -> flash `archlinuxarm-beryllium-phosh-full-recovery-installer.zip` -> Reboot to Recovery (Vol-Up + Power).
@@ -96,6 +96,6 @@ Full step-by-step instructions: **[Beginner Installation Guide](https://github.c
 ---
 
 ## Source Code & Credits (GPLv2 Compliance)
-- **Build System, Overlay, Installers & PKGBUILDs:** https://github.com/bashar5764/Test
+- **Build System, Overlay, Installers & PKGBUILDs:** https://github.com/bashar5764/stable-Linux-for-poco-f1
 - **Mainline Kernel Source (`sdm845-mainline`):** https://gitlab.com/sdm845-mainline/linux (`sdm845-6.18.2-r0`)
 - **Credits:** SDM845 Mainline kernel maintainers, postmarketOS & Mobian (`droid-juicer`), DanctNIX Mobile Arch Linux, Arch Linux ARM, Phosh & GNOME teams, TWRP & OrangeFox teams.

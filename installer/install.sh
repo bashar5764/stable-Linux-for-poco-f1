@@ -6,7 +6,7 @@ set -euo pipefail
 # and verified release assets from GitHub Releases if not already present locally.
 # NEVER modifies Android's boot, system, vendor, or userdata partitions.
 
-REPO="${BERYLLIUM_REPO:-bashar5764/Test}"
+REPO="${BERYLLIUM_REPO:-bashar5764/stable-Linux-for-poco-f1}"
 RELEASE_BASE_URL="${BERYLLIUM_RELEASE_URL:-https://github.com/${REPO}/releases/latest/download}"
 UI="${UI:-phosh}"
 CACHE_DIR="${XDG_CACHE_HOME:-${HOME}/.cache}/beryllium-arch-installer"

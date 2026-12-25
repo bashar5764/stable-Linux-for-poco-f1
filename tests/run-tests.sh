@@ -13,9 +13,11 @@ mapfile -t SHELL_SCRIPTS < <(find \
   "${ROOT_DIR}/docker" \
   "${ROOT_DIR}/tests" \
   -type f -name '*.sh' | sort)
-if [[ -f "${ROOT_DIR}/overlay/usr/bin/beryllium-doctor" ]]; then
-  SHELL_SCRIPTS+=("${ROOT_DIR}/overlay/usr/bin/beryllium-doctor")
-fi
+for bin in "${ROOT_DIR}"/overlay/usr/bin/beryllium-*; do
+  if [[ -f "${bin}" ]]; then
+    SHELL_SCRIPTS+=("${bin}")
+  fi
+done
 
 for s in "${SHELL_SCRIPTS[@]}"; do
   bash -n "${s}"
@@ -54,6 +56,8 @@ echo "=== 7. Testing helper & installer CLI tools ==="
 "${ROOT_DIR}/installer/install.sh" --help | grep -q "Guided Installer"
 "${ROOT_DIR}/installer/install.sh" --check-env | grep -q "Environment check passed"
 "${ROOT_DIR}/overlay/usr/bin/beryllium-doctor" --help | grep -q "beryllium-doctor"
+"${ROOT_DIR}/overlay/usr/bin/beryllium-sim-tool" --help | grep -q "beryllium-sim-tool"
+"${ROOT_DIR}/overlay/usr/bin/beryllium-usb-mode" --help | grep -q "beryllium-usb-mode"
 echo "[PASS] Helper & installer CLI checks passed."
 
 echo "=== ALL AUTOMATED TESTS PASSED ==="
